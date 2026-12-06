@@ -1,8 +1,12 @@
 # Lab Gréias — Multi-Agent QA Simulation Orchestrator
 
+🌐 **Language:** English | [Português (Brasil)](./README.pt-BR.md)
+
+[![CI](https://github.com/pbruzaca-qa/lab-greias/actions/workflows/ci.yml/badge.svg)](https://github.com/pbruzaca-qa/lab-greias/actions/workflows/ci.yml)
+
 > Educational QA laboratory. All personas, payment flows, payloads, and defect simulations are 100% fictional.
 
-A Node.js CLI orchestrator (`v1.2.0`) that simulates a multi-role fintech software delivery loop using three AI agents (**Pênfredo**, **Dino**, and **Ênio**), an automated JavaScript **Test Oracle**, Shift-Left fault injection, Google Sheets telemetry logging (`A:O`), incremental Markdown evidence generation, native `node:test` unit tests, and an interactive **Looker Studio** observability dashboard.
+A Node.js CLI orchestrator (`v1.3.0`) that simulates a multi-role fintech software delivery loop using three AI agents (**Pênfredo**, **Dino**, and **Ênio**), an automated JavaScript **Test Oracle**, Shift-Left fault injection, Google Sheets telemetry logging (`A:O`), incremental Markdown evidence generation, native `node:test` unit tests, GitHub Actions CI, and an interactive **Looker Studio** observability dashboard.
 
 **Live Telemetry Dashboard:** [Lab Gréias — Multi-Agent QA & Test Oracle (Looker Studio)](https://datastudio.google.com/s/tE15i_iLrFY)
 
@@ -23,9 +27,11 @@ Both repositories share the same mythological universe (the three Graeae — **P
 
 ---
 
-## Verified Campaign Telemetry (`v1.1.0` Baseline, `2026-11-27` to `2026-12-05`)
+## Verified Campaign Telemetry (`GREIAS-LAB-S01`, Executed on `v1.1.0`, `2026-11-27` to `2026-12-05`)
 
-Across the standardized `GREIAS-LAB-S01` campaign executed on `v1.1.0` (`Lab-Greias` sheet, `100` verified runs: `55` deterministic across `PAY-001`–`PAY-011` and `45` exploratory Shift-Left runs), the **Test Oracle** and **Looker Studio** dashboard recorded:
+> **Version Transparency Note:** The official telemetry dataset below refers to the **`GREIAS-LAB-S01`** campaign executed on `v1.1.0`. The orchestrator engine is now on **`v1.3.0`** (internal modularization, environment-configured sheet tabs, CI/CD, and bilingual documentation) with **100% compatibility** with the `A:O` schema and Looker Studio dashboard.
+
+Across the standardized `GREIAS-LAB-S01` campaign (`Lab-Greias` sheet, `100` verified runs: `55` deterministic across `PAY-001`–`PAY-011` and `45` exploratory Shift-Left runs), the **Test Oracle** and **Looker Studio** dashboard recorded:
 
 | Metric | Value | Notes |
 | --- | --- | --- |
@@ -47,9 +53,9 @@ For audit clarity, note the distinction between **individual executions** and **
 
 ---
 
-## Multi-Agent & Test Oracle Architecture (`v1.2.0`)
+## Multi-Agent & Test Oracle Architecture (`v1.3.0`)
 
-Each execution (`index.js` v1.2.0) coordinates three sequential agent turns using dedicated **Gemini 3** models via the official `@google/genai` SDK:
+Each execution (`index.js` + `src/` modules, `v1.3.0`) coordinates three sequential agent turns using dedicated **Gemini 3** models via the official `@google/genai` SDK:
 
 | Agent | Role | System Prompt | Default Model | Exploratory Fault Margin |
 | --- | --- | --- | --- | --- |
@@ -62,13 +68,23 @@ Each execution (`index.js` v1.2.0) coordinates three sequential agent turns usin
 - **Exploratory Shift-Left Mode (`node index.js` / `exploratory:N`):** Independently rolls `EXPLORATORY_FAULT_RATE = 0.15` across Pênfredo, Dino, and Ênio so QA can detect requirement, test-data, and code defects.
 - **Hardened JS Test Oracles (`evaluatePoOracle`, `evaluateSmOracle`, `evaluateDevOracle`):** Run deterministic local assertions (zero extra LLM tokens) validating JSON syntax, mandatory keys, field types, `ALLOWED_HTTP_STATUSES`, `ALLOWED_BUG_TYPES`, `bug_triggered`/`bug_type` consistency, `response_mock.message`, deterministic `condition.sabotage` matching, and strict `HTTP 200` verification when `bug_triggered === false` in exploratory mode.
 - **CLI Batching, Pacing & Batch Guard (`parseExploratoryTarget`, `resolveConditions`, `parseCliArgs`):** `parseExploratoryTarget` accepts `exploratory` and `exploratory:N` (`N > 0`), while `resolveConditions` resolves single IDs, ranges (`PAY-006..PAY-011`), comma-separated lists (`PAY-004,PAY-009`), and `all`. Runs are spaced by `intervalSec` (default `60s`; `65s` used operationally), and `MAX_BATCH_RUNS` (default `19` — keeping a `1`-call safety margin below the `20 RPD` Free Tier ceiling, configurable via `.env`) blocks oversized batches unless `--force` is passed.
-- **Incremental Evidence Persistence & Safe Sheets Logging (`A:O`):** Uses `America/Sao_Paulo` timestamps (`YYYY-MM-DD HH:mm:ss`), deterministic `run_id` (`RUN-YYYYMMDD-HHmmss-XX`), metric classification (`status`, `oracle_result`, `defect_type`, `severity`), and precomputed `evidence_link` URLs. `saveEvidenceReport` updates the `.md` file incrementally after every run in the loop so interrupted batches never orphan Sheets links, while `runAgents` skips `saveToSheets` on API runtime/quota errors.
+- **Incremental Evidence Persistence & Environment-Safe Sheets Logging (`A:O`):** Uses `America/Sao_Paulo` timestamps (`YYYY-MM-DD HH:mm:ss`), deterministic `run_id` (`RUN-YYYYMMDD-HHmmss-XX`), metric classification (`status`, `oracle_result`, `defect_type`, `severity`), and precomputed `evidence_link` URLs. `saveEvidenceReport` updates the `.md` file incrementally after every run in the loop so interrupted batches never orphan Sheets links, `runAgents` skips `saveToSheets` on API runtime/quota errors, and `GOOGLE_SHEETS_TAB_NAME` isolates staging/test runs from the production `Lab-Greias` tab.
 
-### What Improved in `v1.2.0`
+### What Improved in `v1.3.0`
+- **Clean `src/` Modularization:** Split the monolithic `index.js` into focused modules (`src/config.js`, `src/oracles.js`, `src/reporters.js`, `src/sheets.js`, `src/agents.js`, `src/cli.js`) while keeping `index.js` backwards-compatible for CLI and unit tests.
+- **Twelve-Factor Sheet Tab Configuration (`GOOGLE_SHEETS_TAB_NAME`):** Added `GOOGLE_SHEETS_TAB_NAME` with safe fallback to `'Lab-Greias'` (`src/sheets.js`), enabling isolated validation runs (e.g., `Testes-v1.3`) without polluting the Looker Studio production tab.
+- **GitHub Actions CI (`.github/workflows/ci.yml`):** Automated `npm run check` (covering `index.js`, `src/*.js`, and `tests/oracle.test.js`) and offline `npm test` on every push and pull request.
+- **Bilingual Documentation (`README.pt-BR.md`):** Added a full Portuguese (Brazil) README linked from the top of the repository.
+
+<details>
+<summary>Previous Release Highlights (<code>v1.2.0</code>)</summary>
+
 - **Stronger `evaluateDevOracle`:** Added deterministic `condition.sabotage` cross-checking (`bug_triggered` + `bug_type`) and exploratory nominal `HTTP 200` enforcement when `bug_triggered === false`.
 - **Crash-Safe Evidence Writing:** Moved `saveEvidenceReport` inside the execution loop so every persisted run is immediately written to disk.
 - **Programmatic Batch Guard:** Added `MAX_BATCH_RUNS` (`19` default) and `--force` CLI flag via `parseCliArgs`.
-- **Zero-Token Unit Test Suite (`tests/oracle.test.js`):** Added `8` automated unit tests using Node's native `node:test` runner (`npm test` / `npm run check`) and reinforced string-type rules in `prompts/penfredo_po.txt`.
+- **Zero-Token Unit Test Suite (`tests/oracle.test.js`):** Added `8` offline unit tests using Node's native `node:test` runner and reinforced string-type rules in `prompts/penfredo_po.txt`.
+
+</details>
 
 ---
 
@@ -94,6 +110,10 @@ Each execution (`index.js` v1.2.0) coordinates three sequential agent turns usin
    ```env
    GEMINI_API_KEY=your_gemini_api_key_here
    GOOGLE_SHEETS_SPREADSHEET_ID=your_google_sheet_id_here
+
+   # Optional target sheet tab override (defaults to 'Lab-Greias'):
+   # Use a staging tab (e.g., Testes-v1.3) when validating locally so Looker Studio data stays clean.
+   # GOOGLE_SHEETS_TAB_NAME=Lab-Greias
 
    # Optional per-agent, model, batch-guard, or evidence overrides:
    # PO_MODEL=gemini-3.1-flash-lite
@@ -150,8 +170,16 @@ Each execution (`index.js` v1.2.0) coordinates three sequential agent turns usin
 
 ## Repository Structure & QA Artifacts
 
-- [`index.js`](./index.js) — CLI entrypoint, multi-agent orchestrator (`v1.2.0`), hardened JS Test Oracles, batch guard, `A:O` Sheets logger, and incremental evidence writer
-- [`tests/oracle.test.js`](./tests/oracle.test.js) — Offline unit tests (`node:test`) covering all Oracles, metric classification, CLI parsers, and incremental evidence persistence
+- [`index.js`](./index.js) — Thin CLI entrypoint and backwards-compatible public module exports (`v1.3.0`)
+- [`src/`](./src) — Modular orchestrator core:
+  - [`src/config.js`](./src/config.js) — Project root path, Gemini model mapping, `CONDITIONS` matrix, and runtime constants
+  - [`src/oracles.js`](./src/oracles.js) — Deterministic JS Test Oracles and `classifyExecutionMetrics`
+  - [`src/reporters.js`](./src/reporters.js) — São Paulo timestamping, `run_id` builder, and incremental Markdown evidence writer
+  - [`src/sheets.js`](./src/sheets.js) — Google Sheets `A:O` append client with `GOOGLE_SHEETS_TAB_NAME` isolation
+  - [`src/agents.js`](./src/agents.js) — Multi-agent sequential pipeline (`Pênfredo → Dino → Ênio`)
+  - [`src/cli.js`](./src/cli.js) — CLI argument parsers, batch guard, and suite loop
+- [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) — GitHub Actions CI running syntax checks and offline tests
+- [`tests/oracle.test.js`](./tests/oracle.test.js) — Offline unit tests (`node:test`) covering all Oracles, metric classification, CLI parsers, incremental evidence persistence, and Sheets tab configuration
 - [`prompts/`](./prompts) — Agent system prompts (`penfredo_po.txt`, `dino_sm.txt`, `enio_dev.txt`)
 - [`docs/test-cases/test-cases-catalog.md`](./docs/test-cases/test-cases-catalog.md) — Traceable matrix (`PAY-001`–`PAY-011`), exploratory rules, and `v1.1.0` `100`-run campaign results
 - [`docs/bugs/bugs-log.md`](./docs/bugs/bugs-log.md) — Central QA audit log separating controlled faults from `BUG-PAY-001` and Test Oracle catches

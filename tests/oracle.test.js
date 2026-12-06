@@ -8,11 +8,13 @@ const {
   CONDITIONS,
   MAX_BATCH_RUNS,
   buildRunId,
+  buildSheetRange,
   classifyExecutionMetrics,
   evaluateDevOracle,
   evaluatePoOracle,
   evaluateSmOracle,
   formatSaoPauloTimestamp,
+  getSheetTabName,
   parseCliArgs,
   parseExploratoryTarget,
   resolveConditions,
@@ -306,5 +308,26 @@ test('saveEvidenceReport persists incrementally to disk', () => {
     assert.match(secondContent, /RUN-20261206-100105-02/);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('getSheetTabName and buildSheetRange use GOOGLE_SHEETS_TAB_NAME with safe fallback', () => {
+  const prev = process.env.GOOGLE_SHEETS_TAB_NAME;
+  try {
+    delete process.env.GOOGLE_SHEETS_TAB_NAME;
+    assert.equal(getSheetTabName(), 'Lab-Greias');
+    assert.equal(buildSheetRange(), "'Lab-Greias'!A:O");
+
+    process.env.GOOGLE_SHEETS_TAB_NAME = 'Testes-v1.3';
+    assert.equal(getSheetTabName(), 'Testes-v1.3');
+    assert.equal(buildSheetRange(), "'Testes-v1.3'!A:O");
+
+    assert.equal(buildSheetRange("QA'Staging"), "'QA''Staging'!A:O");
+  } finally {
+    if (prev === undefined) {
+      delete process.env.GOOGLE_SHEETS_TAB_NAME;
+    } else {
+      process.env.GOOGLE_SHEETS_TAB_NAME = prev;
+    }
   }
 });
