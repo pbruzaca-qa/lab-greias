@@ -3,8 +3,8 @@
 ## 1. Scope & Governance
 This catalog defines the traceable test matrix (`PAY-001` to `PAY-011`) and exploratory Shift-Left contract rules for **Lab Gréias** (`lab-greias`).
 
-- **Orchestrator & Agents (`index.js` v1.1):** Multi-agent CLI pipeline running **Pênfredo (PO)** (`gemini-3.1-flash-lite`), **Dino (SM / Test Data)** (`gemini-3.5-flash-lite`), and **Ênio (Simulated Dev)** (`gemini-3.6-flash`).
-- **Verification & Persistence:** Independent JavaScript **Test Oracles** (`evaluatePoOracle`, `evaluateSmOracle`, `evaluateDevOracle`), Google Sheets telemetry log (`A:O` on sheet `Lab-Greias`), Markdown evidence reports in `docs/evidence/`, and live observability via [Looker Studio](https://datastudio.google.com/s/tE15i_iLrFY).
+- **Orchestrator & Agents (`index.js` v1.2.0):** Multi-agent CLI pipeline running **Pênfredo (PO)** (`gemini-3.1-flash-lite`), **Dino (SM / Test Data)** (`gemini-3.5-flash-lite`), and **Ênio (Simulated Dev)** (`gemini-3.6-flash`).
+- **Verification & Persistence:** Independent JavaScript **Test Oracles** (`evaluatePoOracle`, `evaluateSmOracle`, `evaluateDevOracle` — hardened in `v1.2.0` to cross-check deterministic `condition.sabotage` flags and enforce `HTTP 200` when `bug_triggered === false` in exploratory mode, backed by `8` `node:test` unit tests in `tests/oracle.test.js`), Google Sheets telemetry log (`A:O` on sheet `Lab-Greias`), incremental Markdown evidence reports in `docs/evidence/`, and live observability via [Looker Studio](https://datastudio.google.com/s/tE15i_iLrFY).
 - **Scope Boundary:** Lab Gréias simulates fintech SDLC roles, fault injection, and contract verification. Live web/API execution against a real HTTP server is practiced separately in the companion SUT repository **`greias-fintech-qa`** (`https://greias-fintech-qa.vercel.app`).
 
 ---
@@ -39,7 +39,7 @@ When executed without a `PAY-xxx` target, **Lab Gréias** runs in exploratory mo
 - **Dino (SM):** May omit `"POST /v1/payments"` from `impacted_endpoints` or inject non-positive `amount` in `sample_payload_success` (`sm_testdata_defect`, `medium`).
 - **Ênio (Dev):** May trigger `race_condition` (`critical`) or `webhook_timeout` (`high`), or propagate upstream contract failures (`multi_layer_defect`).
 
-The JavaScript **Test Oracle** audits all three JSON payloads automatically, classifies `status`, `oracle_result`, `defect_type`, and `severity`, logs `A:O` to Google Sheets, and saves full Markdown audit files in `docs/evidence/`.
+The JavaScript **Test Oracle** audits all three JSON payloads automatically, classifies `status`, `oracle_result`, `defect_type`, and `severity`, logs `A:O` to Google Sheets, and saves full Markdown audit files incrementally in `docs/evidence/`.
 
 ---
 
