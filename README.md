@@ -2,7 +2,13 @@
 
 > Educational QA laboratory. All personas, payment flows, payloads, and defect simulations are 100% fictional.
 
-A Node.js CLI orchestrator that simulates a multi-role fintech software delivery loop using three AI agents (**Pênfredo**, **Dino**, and **Ênio**), an automated JavaScript **Test Oracle**, Shift-Left fault injection, Google Sheets logging, and Markdown evidence generation.
+A Node.js CLI orchestrator that simulates a multi-role fintech software delivery loop using three AI agents (**Pênfredo**, **Dino**, and **Ênio**), an automated JavaScript **Test Oracle**, Shift-Left fault injection, Google Sheets telemetry logging (`A:O`), Markdown evidence generation, and an interactive **Looker Studio** observability dashboard.
+
+**Live Telemetry Dashboard:** [Lab Gréias — Multi-Agent QA & Test Oracle (Looker Studio)](https://datastudio.google.com/s/tE15i_iLrFY)
+
+[![Lab Gréias — Multi-Agent QA & Test Oracle Dashboard](docs/assets/looker-studio-dashboard.png)](https://datastudio.google.com/s/tE15i_iLrFY)
+
+*Click the dashboard preview above to open the interactive Looker Studio report (filters, cross-filtering, and clickable GitHub evidence links).*
 
 ---
 
@@ -10,16 +16,35 @@ A Node.js CLI orchestrator that simulates a multi-role fintech software delivery
 
 **Lab Gréias** (originally bootstrapped on Android/Termux as *Kinetic Orchestrator* before moving to Windows/Node.js) serves as **Phase 1** of a structured QA engineering practice environment:
 
-1. **Phase 1 — `lab-greias` (This Repository):** Focuses on SDLC process modeling, requirement and test-data validation, Shift-Left defect injection, automated JSON/HTTP contract assertions (Test Oracle), and strict QA triage separating controlled fault injections from unintended defects (`BUG-PAY-001`).
-2. **Phase 2 — [`greias-fintech-qa`](https://github.com/pbruzaca-qa/greias-fintech-qa) ([Live App](https://greias-fintech-qa.vercel.app)):** Instead of building a minimal local Express mock, the simulated fintech SUT evolved into a full-stack digital bank (Next.js, 13 REST endpoints, integer-cents ledger, and Chaos Monkey) for exploratory, API (Postman), and E2E (Playwright) testing.
+1. **Phase 1 — `lab-greias` (This Repository):** Focuses on SDLC process modeling, requirement and test-data validation, Shift-Left defect injection, automated JSON/HTTP contract assertions (Test Oracle), telemetry visualization, and strict QA triage separating controlled fault injections from unintended defects (`BUG-PAY-001` and upstream PO/SM contract mismatches).
+2. **Phase 2 — [`greias-fintech-qa`](https://github.com/pbruzaca-qa/greias-fintech-qa) ([Live App](https://greias-fintech-qa.vercel.app)):** Instead of building a minimal local Express mock, the simulated fintech SUT evolved into a full-stack digital bank (Next.js, 13 REST endpoints, integer-cents ledger, Chaos Monkey, and Newman/Playwright/k6 CI pipelines).
 
 Both repositories share the same mythological universe (the three Graeae — **Pênfredo**, **Dino**, and **Ênio** — and **Perseu**), while remaining **100% independent** in code and runtime execution.
 
 ---
 
+## Verified Campaign Telemetry (`2026-11-27` to `2026-12-05`)
+
+Across the standardized `GREIAS-LAB-S01` campaign (`Lab-Greias` sheet, `100` verified runs: `55` deterministic across `PAY-001`–`PAY-011` and `45` exploratory Shift-Left runs), the **Test Oracle** and **Looker Studio** dashboard recorded:
+
+| Metric | Value | Notes |
+| --- | --- | --- |
+| **Total Verified Runs** | `100` | `55` deterministic (`5` runs × `11` scenarios) + `45` exploratory |
+| **Oracle Pass Rate** | `59%` | `59 PASS` (`43` deterministic + `16` exploratory) |
+| **Oracle Mismatches** | `41` | `12` deterministic + `29` exploratory |
+| **Injected Faults (`Bug Triggered? = Yes`)** | `23` | Controlled `PAY-003`/`PAY-004` + exploratory fault injections |
+| **Critical Defects** | `10` | Unhandled concurrency / multi-layer failures (`race_condition`) |
+
+### Key QA Findings from the Campaign
+- **HTTP `200` ≠ Valid Behavior:** Nearly half of all `HTTP 200` responses in the campaign were flagged as `MISMATCH` by the independent Test Oracle (e.g., `PAY-004` returning `200` without concurrency/idempotency locking, or upstream PO/SM contract omissions that still produced a `200` from the simulated Dev).
+- **Controlled Fault vs. Real Defect:** `PAY-003` (`webhook_timeout`) returned `HTTP 504` and scored `5/5 PASS` because the failure was gracefully handled according to contract, whereas `PAY-004` (`race_condition`) failed `5/5 MISMATCH` (`HTTP 200` false success, `severity: critical`).
+- **Defect Type Distribution (across `46` defect-classified runs: `41` `MISMATCH` + `5` handled `PAY-003` timeouts):** `po_requirement_defect` (`41.3%`), `webhook_timeout` (`21.7%`), `multi_layer_defect` (`17.4%`), `race_condition` (`10.9%`), and `sm_testdata_defect` (`8.7%`).
+
+---
+
 ## Multi-Agent & Test Oracle Architecture
 
-Each execution coordinates three sequential agent turns using dedicated **Gemini 3** models via the official `@google/genai` SDK:
+Each execution (`index.js` v1.1) coordinates three sequential agent turns using dedicated **Gemini 3** models via the official `@google/genai` SDK:
 
 | Agent | Role | System Prompt | Default Model | Exploratory Fault Margin |
 | --- | --- | --- | --- | --- |
@@ -29,10 +54,10 @@ Each execution coordinates three sequential agent turns using dedicated **Gemini
 
 ### Key Capabilities
 - **Deterministic Suite Mode (`PAY-001` to `PAY-011`):** Locks Pênfredo and Dino to strict compliant output (`0%` surprise faults) and directs Ênio to simulate exact Pix payment scenarios (`200`, `400`, `404`, `409`, `422`, `500`, `504`).
-- **Exploratory Shift-Left Mode (`node index.js`):** Independently rolls a `15%` fault-injection margin across Pênfredo, Dino, and Ênio so QA can practice detecting requirement, test-data, and code defects.
-- **Automated JavaScript Test Oracle:** Runs deterministic local assertions (zero extra LLM tokens) validating JSON syntax, mandatory keys, field types, `bug_triggered`/`bug_type` consistency, and `expectedStatuses`.
-- **Quota-Safe CLI Batching:** Supports single IDs, ranges (`PAY-006..PAY-011`), comma-separated lists (`PAY-004,PAY-009`), and configurable intervals between runs to stay within Gemini Free Tier limits.
-- **Dual Persistence:** Appends execution summaries to **Google Sheets** (`A:G` via Service Account) and saves full Markdown audit reports under `docs/evidence/`.
+- **Exploratory Shift-Left Mode (`node index.js` / `exploratory:N`):** Independently rolls `EXPLORATORY_FAULT_RATE = 0.15` across Pênfredo, Dino, and Ênio so QA can detect requirement, test-data, and code defects.
+- **Independent JS Test Oracles (`evaluatePoOracle`, `evaluateSmOracle`, `evaluateDevOracle`):** Run deterministic local assertions (zero extra LLM tokens) validating JSON syntax, mandatory keys, field types, `ALLOWED_HTTP_STATUSES`, `ALLOWED_BUG_TYPES`, and scenario expectations.
+- **Quota-Safe CLI Batching (`parseExploratoryTarget`):** Supports single IDs, ranges (`PAY-006..PAY-011`), comma-separated lists (`PAY-004,PAY-009`), `all`, and `exploratory:N <interval>` to respect the Gemini Free Tier `20 RPD` cap on `gemini-3.6-flash` (operational guideline: max `19` executions/day with `65s` intervals).
+- **Telemetry Persistence (`A:O`) & Evidence Generation:** Uses `America/Sao_Paulo` timestamps (`YYYY-MM-DD HH:mm:ss`), deterministic `run_id` (`RUN-YYYYMMDD-HHmmss-XX`), metric classification (`status`, `oracle_result`, `defect_type`, `severity`), and precomputed `evidence_link` URLs pointing to `docs/evidence/run-<timestamp>_<target>.md`. Skips Sheets writes on API runtime/quota errors to protect data integrity.
 
 ---
 
@@ -77,15 +102,19 @@ Each execution coordinates three sequential agent turns using dedicated **Gemini
 
 ## Usage Examples
 
-- **Exploratory Shift-Left run (15% fault margin per agent):**
+- **Single exploratory Shift-Left run (`15%` fault margin per agent):**
   ```bash
   node index.js
+  ```
+- **Batch exploratory runs (`8` runs with `65s` interval):**
+  ```bash
+  node index.js exploratory:8 65
   ```
 - **Single deterministic scenario (`PAY-001` to `PAY-011`):**
   ```bash
   node index.js PAY-004
   ```
-- **Range batch with 65-second interval between runs (quota-friendly):**
+- **Range batch with `65s` interval between runs (quota-friendly):**
   ```bash
   node index.js PAY-006..PAY-011 65
   ```
@@ -93,7 +122,7 @@ Each execution coordinates three sequential agent turns using dedicated **Gemini
   ```bash
   node index.js PAY-004,PAY-009 65
   ```
-- **Full suite (`PAY-001` through `PAY-011`):**
+- **Full deterministic suite (`PAY-001` through `PAY-011`):**
   ```bash
   node index.js all 65
   ```
@@ -102,12 +131,13 @@ Each execution coordinates three sequential agent turns using dedicated **Gemini
 
 ## Repository Structure & QA Artifacts
 
-- [`index.js`](./index.js) — CLI entrypoint, multi-agent orchestrator, JS Test Oracle, Sheets logger, and evidence writer
+- [`index.js`](./index.js) — CLI entrypoint, multi-agent orchestrator (`v1.1`), JS Test Oracles, `A:O` Sheets logger, and evidence writer
 - [`prompts/`](./prompts) — Agent system prompts (`penfredo_po.txt`, `dino_sm.txt`, `enio_dev.txt`)
-- [`docs/test-cases/test-cases-catalog.md`](./docs/test-cases/test-cases-catalog.md) — Traceable matrix (`PAY-001`–`PAY-011`) and exploratory rules
-- [`docs/bugs/bugs-log.md`](./docs/bugs/bugs-log.md) — Central QA audit log separating controlled faults from `BUG-PAY-001` and Oracle catches
+- [`docs/test-cases/test-cases-catalog.md`](./docs/test-cases/test-cases-catalog.md) — Traceable matrix (`PAY-001`–`PAY-011`), exploratory rules, and `100`-run campaign results
+- [`docs/bugs/bugs-log.md`](./docs/bugs/bugs-log.md) — Central QA audit log separating controlled faults from `BUG-PAY-001` and Test Oracle catches
 - [`docs/bugs/BUG-PAY-001.md`](./docs/bugs/BUG-PAY-001.md) — Detailed defect report for concurrency failure under `race_condition`
-- [`docs/evidence/`](./docs/evidence) — Generated Markdown execution & Test Oracle evidence reports
+- [`docs/evidence/`](./docs/evidence) — Generated Markdown execution & Test Oracle evidence reports linked directly from the Looker Studio dashboard
+- [`docs/assets/looker-studio-dashboard.png`](./docs/assets/looker-studio-dashboard.png) — Preview snapshot of the live [Looker Studio Telemetry Dashboard](https://datastudio.google.com/s/tE15i_iLrFY)
 
 ---
 
