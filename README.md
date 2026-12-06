@@ -40,6 +40,11 @@ Across the standardized `GREIAS-LAB-S01` campaign (`Lab-Greias` sheet, `100` ver
 - **Controlled Fault vs. Real Defect:** `PAY-003` (`webhook_timeout`) returned `HTTP 504` and scored `5/5 PASS` because the failure was gracefully handled according to contract, whereas `PAY-004` (`race_condition`) failed `5/5 MISMATCH` (`HTTP 200` false success, `severity: critical`).
 - **Defect Type Distribution (across `46` defect-classified runs: `41` `MISMATCH` + `5` handled `PAY-003` timeouts):** `po_requirement_defect` (`41.3%`), `webhook_timeout` (`21.7%`), `multi_layer_defect` (`17.4%`), `race_condition` (`10.9%`), and `sm_testdata_defect` (`8.7%`).
 
+### Evidence & Audit Structure (`100` Runs vs. `31` Markdown Files)
+For audit clarity, note the distinction between **individual executions** and **evidence files** in [`docs/evidence/`](./docs/evidence):
+- **CLI Batch Grouping:** `saveEvidenceReport` writes **one Markdown file per CLI invocation** (`run-<timestamp>_<target>.md`). Batch runs such as `all`, `PAY-006..PAY-011`, `exploratory_x16`, and `exploratory_x17` group multiple individual `run_id` entries inside a single `.md` report.
+- **Sheets vs. Evidence Files:** The `100` verified runs in Google Sheets and Looker Studio link directly to `23` single/batch `.md` files covering the `2026-11-27`–`2026-12-05` campaign, while `docs/evidence/` (`31` `.md` files total, plus `.gitkeep`) also preserves pre-`v1.1` / supplementary runs and runtime/quota `ERROR` entries that `runAgents` intentionally keeps out of `saveToSheets`.
+
 ---
 
 ## Multi-Agent & Test Oracle Architecture
@@ -56,8 +61,8 @@ Each execution (`index.js` v1.1) coordinates three sequential agent turns using 
 - **Deterministic Suite Mode (`PAY-001` to `PAY-011`):** Locks Pênfredo and Dino to strict compliant output (`0%` surprise faults) and directs Ênio to simulate exact Pix payment scenarios (`200`, `400`, `404`, `409`, `422`, `500`, `504`).
 - **Exploratory Shift-Left Mode (`node index.js` / `exploratory:N`):** Independently rolls `EXPLORATORY_FAULT_RATE = 0.15` across Pênfredo, Dino, and Ênio so QA can detect requirement, test-data, and code defects.
 - **Independent JS Test Oracles (`evaluatePoOracle`, `evaluateSmOracle`, `evaluateDevOracle`):** Run deterministic local assertions (zero extra LLM tokens) validating JSON syntax, mandatory keys, field types, `ALLOWED_HTTP_STATUSES`, `ALLOWED_BUG_TYPES`, and scenario expectations.
-- **Quota-Safe CLI Batching (`parseExploratoryTarget`):** Supports single IDs, ranges (`PAY-006..PAY-011`), comma-separated lists (`PAY-004,PAY-009`), `all`, and `exploratory:N <interval>` to respect the Gemini Free Tier `20 RPD` cap on `gemini-3.6-flash` (operational guideline: max `19` executions/day with `65s` intervals).
-- **Telemetry Persistence (`A:O`) & Evidence Generation:** Uses `America/Sao_Paulo` timestamps (`YYYY-MM-DD HH:mm:ss`), deterministic `run_id` (`RUN-YYYYMMDD-HHmmss-XX`), metric classification (`status`, `oracle_result`, `defect_type`, `severity`), and precomputed `evidence_link` URLs pointing to `docs/evidence/run-<timestamp>_<target>.md`. Skips Sheets writes on API runtime/quota errors to protect data integrity.
+- **Quota-Safe CLI Batching (`parseExploratoryTarget` & `resolveConditions`):** `parseExploratoryTarget` handles `exploratory` and `exploratory:N` targets, while `resolveConditions` resolves single IDs, ranges (`PAY-006..PAY-011`), comma-separated lists (`PAY-004,PAY-009`), and `all` (default `60s` CLI interval; `65s` used operationally to stay within the Gemini Free Tier `20 RPD` cap on `gemini-3.6-flash`).
+- **Telemetry Persistence (`A:O`) & Evidence Generation:** Uses `America/Sao_Paulo` timestamps (`YYYY-MM-DD HH:mm:ss`), deterministic `run_id` (`RUN-YYYYMMDD-HHmmss-XX`), metric classification (`status`, `oracle_result`, `defect_type`, `severity`), and precomputed `evidence_link` URLs pointing to `docs/evidence/run-<timestamp>_<target>.md`. When an API runtime/quota error occurs inside `runAgents`, `saveToSheets` is skipped while `saveEvidenceReport` records the `ERROR` entry locally.
 
 ---
 
@@ -89,6 +94,7 @@ Each execution (`index.js` v1.1) coordinates three sequential agent turns using 
    # SM_MODEL=gemini-3.5-flash-lite
    # DEV_MODEL=gemini-3.6-flash
    # GEMINI_MODEL=gemini-3-flash-preview
+   # EVIDENCE_BASE_URL=https://github.com/pbruzaca-qa/lab-greias/blob/main/docs/evidence
    ```
 
 3. **Place your Google Service Account key** as `credentials.json` in the project root (both `.env` and `credentials.json` are excluded by `.gitignore`).
@@ -136,7 +142,7 @@ Each execution (`index.js` v1.1) coordinates three sequential agent turns using 
 - [`docs/test-cases/test-cases-catalog.md`](./docs/test-cases/test-cases-catalog.md) — Traceable matrix (`PAY-001`–`PAY-011`), exploratory rules, and `100`-run campaign results
 - [`docs/bugs/bugs-log.md`](./docs/bugs/bugs-log.md) — Central QA audit log separating controlled faults from `BUG-PAY-001` and Test Oracle catches
 - [`docs/bugs/BUG-PAY-001.md`](./docs/bugs/BUG-PAY-001.md) — Detailed defect report for concurrency failure under `race_condition`
-- [`docs/evidence/`](./docs/evidence) — Generated Markdown execution & Test Oracle evidence reports linked directly from the Looker Studio dashboard
+- [`docs/evidence/`](./docs/evidence) — Generated Markdown execution & Test Oracle evidence reports (`31` `.md` files) linked directly from the Looker Studio dashboard
 - [`docs/assets/looker-studio-dashboard.png`](./docs/assets/looker-studio-dashboard.png) — Preview snapshot of the live [Looker Studio Telemetry Dashboard](https://datastudio.google.com/s/tE15i_iLrFY)
 
 ---
