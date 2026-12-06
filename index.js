@@ -18,6 +18,10 @@ const EXPLORATORY_FAULT_RATE = 0.15;
 const ALLOWED_HTTP_STATUSES = [200, 400, 404, 409, 422, 500, 504];
 const ALLOWED_BUG_TYPES = ['none', 'race_condition', 'webhook_timeout'];
 
+const parsedMaxBatch = Number.parseInt(process.env.MAX_BATCH_RUNS || '19', 10);
+const MAX_BATCH_RUNS =
+  Number.isNaN(parsedMaxBatch) || parsedMaxBatch <= 0 ? 19 : parsedMaxBatch;
+
 const CONDITIONS = [
   {
     id: 'PAY-001',
@@ -275,9 +279,28 @@ function evaluateDevOracle(rawText, condition) {
         `Status mismatch: expected HTTP ${condition.expectedStatuses.join(' or ')}, got ${parsed.request_status}.`
       );
     }
+
+    const expectedBugTriggered = condition.sabotage !== 'none';
+    const expectedBugType = condition.sabotage;
+
+    if (parsed.bug_triggered !== expectedBugTriggered) {
+      issues.push(
+        `Sabotage mismatch: expected bug_triggered=${expectedBugTriggered} for ${condition.id}, got ${parsed.bug_triggered}.`
+      );
+    }
+
+    if (parsed.bug_type !== expectedBugType) {
+      issues.push(
+        `Sabotage type mismatch: expected bug_type="${expectedBugType}" for ${condition.id}, got "${parsed.bug_type}".`
+      );
+    }
   } else if (parsed.bug_triggered === true) {
     issues.push(
       `Exploratory fault detected in Dev simulation: ${parsed.bug_type} (HTTP ${parsed.request_status}).`
+    );
+  } else if (parsed.bug_triggered === false && parsed.request_status !== 200) {
+    issues.push(
+      `Exploratory status mismatch: expected HTTP 200 when bug_triggered is false, got ${parsed.request_status}.`
     );
   }
 
@@ -383,10 +406,10 @@ async function saveToSheets(testReport) {
   }
 }
 
-function saveEvidenceReport(runResults, targetLabel, filename) {
-  if (runResults.length === 0) return;
+function saveEvidenceReport(runResults, targetLabel, filename, evidenceDirOverride) {
+  if (runResults.length === 0) return null;
 
-  const evidenceDir = path.join(__dirname, 'docs', 'evidence');
+  const evidenceDir = evidenceDirOverride || path.join(__dirname, 'docs', 'evidence');
   fs.mkdirSync(evidenceDir, { recursive: true });
 
   const filePath = path.join(evidenceDir, filename);
@@ -478,7 +501,8 @@ function saveEvidenceReport(runResults, targetLabel, filename) {
   });
 
   fs.writeFileSync(filePath, lines.join('\n'), 'utf8');
-  console.log(`📝 [Evidence] Report saved to docs/evidence/${filename}`);
+  console.log(`📝 [Evidence] Report saved to docs/evidence/${filename} (${runResults.length} run(s))`);
+  return filePath;
 }
 
 async function runAgents(condition, meta) {
@@ -675,6 +699,8 @@ async function runAgents(condition, meta) {
 }
 
 function resolveConditions(targetArg) {
+  if (!targetArg || typeof targetArg !== 'string') return null;
+
   const normalized = targetArg.trim().toUpperCase();
   if (normalized === 'ALL') {
     return CONDITIONS;
@@ -716,6 +742,8 @@ function resolveConditions(targetArg) {
 }
 
 function parseExploratoryTarget(targetArg) {
+  if (!targetArg || typeof targetArg !== 'string') return null;
+
   const normalized = targetArg.trim().toLowerCase();
   if (normalized === 'exploratory') return 1;
   const match = normalized.match(/^exploratory:(\d+)$/);
@@ -724,16 +752,31 @@ function parseExploratoryTarget(targetArg) {
   return count > 0 ? count : null;
 }
 
-async function runSuite() {
-  const target = process.argv[2];
-  const parsedInterval = Number.parseInt(process.argv[3], 10);
+function parseCliArgs(argv = process.argv.slice(2)) {
+  const force = argv.includes('--force');
+  const positional = argv.filter((arg) => arg !== '--force');
+  const target = positional[0];
+  const parsedInterval = Number.parseInt(positional[1], 10);
   const intervalSec =
     Number.isNaN(parsedInterval) || parsedInterval < 0 ? 60 : parsedInterval;
 
+  return { target, intervalSec, force };
+}
+
+async function runSuite() {
+  const { target, intervalSec, force } = parseCliArgs();
   const fileTimestamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
 
   const exploratoryCount = !target ? 1 : parseExploratoryTarget(target);
   if (exploratoryCount !== null) {
+    if (exploratoryCount > MAX_BATCH_RUNS && !force) {
+      console.error(
+        `❌ Batch size (${exploratoryCount}) exceeds MAX_BATCH_RUNS (${MAX_BATCH_RUNS}). Pass "--force" to override or configure MAX_BATCH_RUNS in .env.`
+      );
+      process.exitCode = 1;
+      return;
+    }
+
     const targetLabel =
       exploratoryCount > 1 ? `exploratory_x${exploratoryCount}` : 'exploratory';
     const evidenceFilename = `run-${fileTimestamp}_${targetLabel}.md`;
@@ -747,6 +790,7 @@ async function runSuite() {
       const runId = buildRunId(i);
       const result = await runAgents(null, { runId, evidenceLink });
       results.push(result);
+      saveEvidenceReport(results, targetLabel, evidenceFilename);
 
       if (i < exploratoryCount - 1) {
         console.log(`⏳ Waiting ${intervalSec}s before next exploratory run...`);
@@ -754,7 +798,6 @@ async function runSuite() {
       }
     }
 
-    saveEvidenceReport(results, targetLabel, evidenceFilename);
     console.log('\n✅ Exploratory run(s) finished.');
     return;
   }
@@ -765,6 +808,15 @@ async function runSuite() {
     console.error(
       `❌ Invalid target "${target}". Use a single ID (PAY-005), a range (PAY-006..PAY-011), a list (PAY-004,PAY-006), "all", or "exploratory:N".`
     );
+    process.exitCode = 1;
+    return;
+  }
+
+  if (list.length > MAX_BATCH_RUNS && !force) {
+    console.error(
+      `❌ Batch size (${list.length}) exceeds MAX_BATCH_RUNS (${MAX_BATCH_RUNS}). Pass "--force" to override or configure MAX_BATCH_RUNS in .env.`
+    );
+    process.exitCode = 1;
     return;
   }
 
@@ -778,6 +830,7 @@ async function runSuite() {
     const runId = buildRunId(i);
     const result = await runAgents(list[i], { runId, evidenceLink });
     results.push(result);
+    saveEvidenceReport(results, target, evidenceFilename);
 
     if (i < list.length - 1) {
       console.log(`⏳ Waiting ${intervalSec}s before next scenario...`);
@@ -785,8 +838,28 @@ async function runSuite() {
     }
   }
 
-  saveEvidenceReport(results, target, evidenceFilename);
   console.log('\n✅ Suite execution finished.');
 }
 
-runSuite();
+if (require.main === module) {
+  runSuite();
+}
+
+module.exports = {
+  AGENT_MODELS,
+  ALLOWED_BUG_TYPES,
+  ALLOWED_HTTP_STATUSES,
+  CONDITIONS,
+  EXPLORATORY_FAULT_RATE,
+  MAX_BATCH_RUNS,
+  buildRunId,
+  classifyExecutionMetrics,
+  evaluateDevOracle,
+  evaluatePoOracle,
+  evaluateSmOracle,
+  formatSaoPauloTimestamp,
+  parseCliArgs,
+  parseExploratoryTarget,
+  resolveConditions,
+  saveEvidenceReport,
+};

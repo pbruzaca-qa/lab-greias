@@ -1,10 +1,12 @@
 {
   "name": "lab-greias",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Central CLI orchestrator for the Lab Gréias multi-agent QA simulation architecture (Pênfredo, Dino, and Ênio).",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
+    "check": "node --check index.js",
+    "test": "node --test",
     "test:all": "node index.js all 60"
   },
   "repository": {
